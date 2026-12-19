@@ -25,8 +25,8 @@
 namespace lsst::gauss2d::fit {
 
 static const std::string ERRMSG_PARAMS
-        = "Were params fixed/freed since calling compute_*/evaluate?"
-          "Or does your PSF model have free parameters?";
+        = std::string("Were params fixed/freed since calling compute_*/evaluate? ")
+          + "Or does your PSF model have free parameters?";
 
 /// Valid modes to initialize lsst::gauss2d::GaussianEvaluator instances for.
 enum class EvaluatorMode {
@@ -200,6 +200,7 @@ private:
      *
      * @param idx The index of the observation.
      * @param print Whether to print diagnostic statements to stdout.
+     * @param skip_zeroing Whether to skip zeroing the gradients before evaluating them.
      * @return The log likelihood of the model for this observation
      */
     double _evaluate_observation(size_t idx, bool print = false, bool skip_zeroing = false) {
@@ -268,6 +269,7 @@ private:
      * Evaluate the prior using the current EvaluatorMode in _mode
      *
      * @param print Whether to print diagnostic statements to stdout.
+     * @param normalize_loglike Whether to add the constant (sigma-dependent) factors to the log likelihoods.
      * @return The sum of the log likelihoods of the priors
      */
     double _evaluate_priors(bool print = false, bool normalize_loglike = false) {
@@ -820,6 +822,7 @@ public:
      * @param include_prior Whether to include the prior likelihood(s) in the Hessian.
      * @param options Options for computing the Hessian via finite differencing of loglikelihood gradients.
      *                If null, the Hessian is estimated as J^T J (where J is the Jacobian).
+     * @param print Whether to print diagnostic statements to stdout.
      * @return The Hessian matrix for all free parameters.
      */
     std::unique_ptr<Image> compute_hessian(bool transformed = false, bool include_prior = true,

@@ -63,11 +63,12 @@ private:
 class ShapePrior : public Prior {
 public:
     /**
-     * Construct a ShapePrior from a Parameter and mean_size/std. deviation.
+     * Construct a ShapePrior from a ParametricEllipse and priors on its size and axis ratio.
      *
      * @param ellipse The ParametricEllipse to compute a prior for.
-     * @param mean_size The mean value of the size prior.
-     * @param stddev_size The standard deviation of the size prior.
+     * @param prior_size The prior on the major-axis size, if any.
+     * @param prior_axrat The prior on the axis ratio, if any.
+     * @param options Options for evaluating the prior, or nullptr for the defaults.
      */
     explicit ShapePrior(std::shared_ptr<const ParametricEllipse> ellipse,
                         std::shared_ptr<ParametricGaussian1D> prior_size = nullptr,
