@@ -39,8 +39,9 @@ enum class EvaluatorMode {
 
 struct HessianOptions {
     /*
-     * @param return_negative Whether the matrix should have all negative terms.
+     * @param return_negative Whether the diagonal of the matrix should be forced to be negative.
      *                        Should be set to true if the inverse Hessian is being used to estimate errors.
+     *                        The covariances can have either sign.
      * @param findiff_frac The value of the finite difference increment, as a fraction of the parameter value.
      * @param findiff_add The minimum of the finite difference increment (added to the fraction).
      */
@@ -265,6 +266,44 @@ private:
     }
 
     /**
+     * Compute the terms of the priors in the Hessian matrix of the log likelihood as J^T J.
+     *
+     * @param params_free The free parameters, in the order of the rows of the matrix.
+     * @param transformed Whether to differentiate by the transformed values of the parameters.
+     * @return The square matrix, ordered by rows.
+     */
+    std::vector<double> _compute_hessian_priors(const ParamRefs& params_free, bool transformed) const {
+        const size_t n_params = params_free.size();
+        std::vector<double> hessian(n_params * n_params, 0.);
+        for (const auto& prior : _priors) {
+            const auto result = prior->evaluate(true);
+            const size_t n_residuals = result.residuals.size();
+            // Fixed parameters have no row, and parameters that the prior does not depend on are zero
+            std::vector<double> jacobian(n_params * n_residuals, 0.);
+            for (size_t idx_param = 0; idx_param < n_params; ++idx_param) {
+                const auto& param = params_free[idx_param].get();
+                const auto found = result.jacobians.find(param);
+                if (found == result.jacobians.end()) continue;
+                // The Jacobians of priors are derivatives by the transformed values
+                const double factor = transformed ? 1. : param.get_transform_derivative();
+                for (size_t idx = 0; idx < n_residuals; ++idx) {
+                    jacobian[idx_param * n_residuals + idx] = found->second[idx] * factor;
+                }
+            }
+            for (size_t row = 0; row < n_params; ++row) {
+                for (size_t col = 0; col < n_params; ++col) {
+                    // Note the sign convention of negative diagonal values at maximum likelihood
+                    for (size_t idx = 0; idx < n_residuals; ++idx) {
+                        hessian[row * n_params + col]
+                                -= jacobian[row * n_residuals + idx] * jacobian[col * n_residuals + idx];
+                    }
+                }
+            }
+        }
+        return hessian;
+    }
+
+    /**
      * Evaluate the prior using the current EvaluatorMode in _mode
      *
      * @param print Whether to print diagnostic statements to stdout.
@@ -294,8 +333,10 @@ private:
                                                    + " has n_values=" + std::to_string(values.size())
                                                    + " != residuals.size=" + std::to_string(n_resid));
                         }
-                        const size_t idx_param = _offsets_params.at(param);
-                        const auto& img = _outputs_prior.at(idx_param);
+                        // Fixed parameters have no Jacobian
+                        const auto found = _offsets_params.find(param);
+                        if (found == _offsets_params.end()) continue;
+                        const auto& img = _outputs_prior.at(found->second);
                         for (const double value : values) {
                             img->set_value(0, idx_jac++, value);
                         }
@@ -821,6 +862,8 @@ public:
      * @param options Options for computing the Hessian via finite differencing of loglikelihood gradients.
      *                If null, the Hessian is estimated as J^T J (where J is the Jacobian).
      * @return The Hessian matrix for all free parameters.
+     *
+     * @note The terms of the priors are always estimated as J^T J, where J is the Jacobian of the residuals.
      */
     std::unique_ptr<Image> compute_hessian(bool transformed = false, bool include_prior = true,
                                            std::optional<HessianOptions> options = std::nullopt,
@@ -831,6 +874,10 @@ public:
         auto params_free = this->get_parameters_new(&filter_free);
         params_free = nonconsecutive_unique<ParamBaseRef>(params_free);
         const size_t n_params_free = params_free.size();
+
+        // Priors can depend on the transformed values, so evaluate them before the transforms are removed
+        const auto hessian_prior = include_prior ? this->_compute_hessian_priors(params_free, transformed)
+                                                 : std::vector<double>(n_params_free * n_params_free, 0.);
 
         std::vector<std::shared_ptr<const parameters::Transform<double>>> transforms = {};
         transforms.reserve(n_params_free);
@@ -872,7 +919,7 @@ public:
         if (options) {
             const HessianOptions& opt = *options;
 
-            auto loglike_grad = this->compute_loglike_grad(include_prior, false, false);
+            auto loglike_grad = this->compute_loglike_grad(false, false, false);
 
             size_t idx_param = 0;
             for (auto& paramref : params_free) {
@@ -884,13 +931,12 @@ public:
                 double diff = std::copysign(std::abs(value_transformed * opt.findiff_frac) + opt.findiff_add,
                                             -loglike_grad[idx_param]);
                 diff = finite_difference_param(param, diff);
-                double diffabs = std::abs(diff);
                 this->evaluate();
 
-                auto loglike_grad2 = this->compute_loglike_grad(include_prior, false, false);
+                auto loglike_grad2 = this->compute_loglike_grad(false, false, false);
                 for (size_t idx_col = 0; idx_col < n_params_free; ++idx_col) {
-                    double dll_dx = loglike_grad2[idx_col] - loglike_grad[idx_col];
-                    dll_dx *= opt.return_negative ? (1 - 2 * (dll_dx > 0)) / diffabs : 1 / diff;
+                    double dll_dx = (loglike_grad2[idx_col] - loglike_grad[idx_col]) / diff;
+                    if (opt.return_negative && (idx_col == idx_param)) dll_dx = -std::abs(dll_dx);
                     hessian->set_value_unchecked(idx_param, idx_col, dll_dx);
                 }
                 param.set_value(value_init);
@@ -943,51 +989,11 @@ public:
                     }
                 }
             }
-            if (include_prior && (_priors.size() > 0)) {
-                std::map<ParamBaseCRef, size_t> param_idx_map = {};
-                for (size_t idx_param = 0; idx_param < n_params_free; idx_param++) {
-                    const auto param = params_free[idx_param];
-                    if (_offsets_params.find(param) == _offsets_params.end()) {
-                        throw std::runtime_error(param.get().str() + " not found in _offsets_params\n"
-                                                 + ERRMSG_PARAMS);
-                    }
-                    param_idx_map[param] = idx_param;
-                }
+        }
 
-                size_t prior_size = 0;
-                for (const auto& prior : _priors) {
-                    prior_size += prior->size();
-                }
-                auto dll_prior = std::make_unique<Image>(n_params_free, prior_size);
-                dll_prior->fill(0);
-
-                size_t idx_prior = 0;
-                for (const auto& prior : _priors) {
-                    auto result = prior->evaluate(true);
-
-                    for (const auto& [param_cref, values_base] : result.jacobians) {
-                        size_t idx_residual = 0;
-                        size_t idx_param = param_idx_map[param_cref];
-                        for (const auto& value_base : values_base) {
-                            dll_prior->add_value(idx_param, idx_prior + idx_residual++, value_base);
-                        }
-                    }
-                    idx_prior += prior->size();
-                }
-
-                for (size_t row = 0; row < n_params_free; ++row) {
-                    for (size_t row2 = 0; row2 < n_params_free; ++row2) {
-                        double dll_dx = 0;
-                        for (size_t col = 0; col < prior_size; ++col) {
-                            dll_dx -= dll_prior->get_value(row, col) * dll_prior->get_value(row2, col);
-                        }
-                        hessian->add_value(row, row2, dll_dx);
-                        if (print) {
-                            std::cout << "calling hessian->add_value(" << row << "," << row2 << "," << dll_dx
-                                      << ") for prior" << std::endl;
-                        }
-                    }
-                }
+        for (size_t row = 0; row < n_params_free; ++row) {
+            for (size_t col = 0; col < n_params_free; ++col) {
+                hessian->add_value(row, col, hessian_prior[row * n_params_free + col]);
             }
         }
 

@@ -289,9 +289,6 @@ void verify_model(Model& model, const std::vector<std::shared_ptr<const g2f::Cha
                                     }
                                     CHECK_MESSAGE((value2 <= threshold), "hessian2[", row, ",", col,
                                                   "] == 0 (", value2, ") for ", param_str_row.str());
-                                } else {
-                                    // hessian was evaluated with return_negative, so flip sign if positive
-                                    value2 *= (1 - 2 * (value2 > 0));
                                 }
                                 auto isclose = g2f::isclose(value, value2, hess_rtol_p, hess_rtol_p / 10);
                                 CHECK_MESSAGE(isclose.isclose, "hessian[", row, ",", col, "]=(", value,
