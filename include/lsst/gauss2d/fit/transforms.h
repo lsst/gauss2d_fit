@@ -23,7 +23,7 @@ struct InverseTransform : public Transform {
     }
     std::string str() const override { return parameters::type_name_str<InverseTransform>(true) + "()"; }
 
-    inline double derivative(double x) const override { return 1 / (x * x); }
+    inline double derivative(double x) const override { return -1 / (x * x); }
     inline double forward(double x) const override { return 1 / x; }
     inline double reverse(double x) const override { return 1 / x; }
 };
