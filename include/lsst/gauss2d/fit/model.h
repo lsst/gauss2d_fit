@@ -353,6 +353,40 @@ private:
     }
 
     /**
+     * Get the inverse sigma image of an Observation, with zeros for the pixels that its mask excludes.
+     *
+     * @param observation The Observation to get the images from.
+     * @return The image of the Observation itself if it is zero in all excluded pixels, or else a copy.
+     */
+    static std::shared_ptr<const typename Observation::Image> _get_sigma_inverse_masked(
+            const Observation& observation) {
+        auto sigma_inv = observation.get_sigma_inverse_ptr_const();
+        const auto& mask_inv = observation.get_mask_inverse();
+        const size_t n_rows = sigma_inv->get_n_rows();
+        const size_t n_cols = sigma_inv->get_n_cols();
+        std::shared_ptr<Image> masked = nullptr;
+        for (size_t row = 0; row < n_rows; ++row) {
+            for (size_t col = 0; col < n_cols; ++col) {
+                if (mask_inv.get_value_unchecked(row, col)
+                    || (sigma_inv->get_value_unchecked(row, col) == 0)) {
+                    continue;
+                }
+                if (masked == nullptr) {
+                    masked = std::make_shared<Image>(n_rows, n_cols, nullptr,
+                                                     sigma_inv->get_coordsys_ptr_const());
+                    for (size_t row2 = 0; row2 < n_rows; ++row2) {
+                        for (size_t col2 = 0; col2 < n_cols; ++col2) {
+                            masked->set_value_unchecked(row2, col2, sigma_inv->get_value_unchecked(row2, col2));
+                        }
+                    }
+                }
+                masked->set_value_unchecked(row, col, 0);
+            }
+        }
+        return masked == nullptr ? sigma_inv : masked;
+    }
+
+    /**
      * Setup GaussianEvaluator instances for every Observation in Data using one EvaluatorMode.
      *
      * @param idx_obs The number index of the Observation in Data.
@@ -411,7 +445,7 @@ private:
                                             : std::make_shared<Image>(n_r, n_c, nullptr, coordsys));
 
         auto data_eval = !is_mode_image ? observation.get_image_ptr_const() : nullptr;
-        auto sigma_inv = !is_mode_image ? observation.get_sigma_inverse_ptr_const() : nullptr;
+        auto sigma_inv = !is_mode_image ? _get_sigma_inverse_masked(observation) : nullptr;
 
         const auto& gaussians_src = _gaussians_srcs.at(channel);
         const size_t n_gaussians_psf = psfcomps->size();

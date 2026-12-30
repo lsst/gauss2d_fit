@@ -186,6 +186,18 @@ def test_total_flux(channel):
     np.testing.assert_allclose(hessians[0], hessians[1], rtol=1e-3)
 
 
+def test_mask(channel):
+    mask_inv = np.ones(SHAPE, dtype=bool)
+    mask_inv[3, 4] = False
+    component, params = make_sersic(channel)
+    model = make_model(channel, [component], mask_inv=mask_inv)
+    model.data[0].image.data[3, 4] = 1e3
+    model.setup_evaluators(g2f.EvaluatorMode.loglike)
+    assert sum(model.evaluate()) == pytest.approx(0, abs=1e-10)
+    assert (model.data[0].sigma_inv.data == 1).all()
+    np.testing.assert_allclose(model.compute_loglike_grad(include_prior=False), 0, atol=1e-10)
+
+
 def test_loglike_grad_prior(channel):
     component, params = make_sersic(channel)
     param = params["sersicindex"]
