@@ -164,9 +164,7 @@ def test_model_eval_jacobian(model):
     assert (np.abs(result) <= max_diff_ll).all()
     # TODO: Investigate why this rtol needs to be so high
     errors = model.verify_jacobian(atol=1e-3, rtol=5e-3, max_diff_ll=max_diff_ll)
-    # All of the IntegralParameters got double-counted - see DM-40674
-    # ... but also, linear interpolators will fail the Sersic index params
-    assert len(errors) == 6
+    assert errors == []
 
 
 def test_model_eval_loglike_grad(model):
@@ -180,31 +178,18 @@ def test_model_eval_loglike_grad(model):
 
 def test_model_hessian(model):
     options = g2f.HessianOptions(return_negative=False)
-    params_fixed = set()
-
-    for idx in range(2):
-        hessians = {
-            is_transformed: model.compute_hessian(transformed=is_transformed, options=options)
-            for is_transformed in (False, True)
-        }
-        # Note that since there is no noise in the image and none of the
-        # param values have changed, the Hessian terms are not all negative -
-        # the sign corrections are based on the sign of loglike_grad,
-        # and those are all exactly zero
-        assert all(np.isfinite(hessian.data).all() for hessian in hessians.values())
-        if idx == 0:
-            for param in set(model.parameters()):
-                # TODO: Remove this when DM-40674 is fixed
-                if isinstance(param, g2f.IntegralParameterD) and param.free:
-                    param.free = False
-                    params_fixed.add(param)
+    hessians = {
+        is_transformed: model.compute_hessian(transformed=is_transformed, options=options)
+        for is_transformed in (False, True)
+    }
+    # Note that since there is no noise in the image and none of the
+    # param values have changed, the Hessian terms are not all negative -
+    # the sign corrections are based on the sign of loglike_grad,
+    # and those are all exactly zero
+    assert all(np.isfinite(hessian.data).all() for hessian in hessians.values())
 
     for is_transformed in (False, True):
         # can set print=True for debugging, but the output is too verbose for
         # pytest output even on a failure
         hessian_from_jac = model.compute_hessian(transformed=is_transformed, options=None).data
-        # TODO: investigate these unreasonably large differences after DM-40674
         assert np.all(np.isclose(hessians[is_transformed].data, hessian_from_jac, rtol=1e-3, atol=1))
-
-    for param in params_fixed:
-        param.free = True

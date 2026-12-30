@@ -14,6 +14,7 @@
 namespace lsst::gauss2d::fit {
 // This is the gauss2d convention; see evaluator.h
 static const std::array<size_t, N_PARAMS_GAUSS2D> IDX_ORDER = {0, 1, 3, 4, 5, 2};
+static const size_t IDX_INTEGRAL = 2;
 static const size_t N_PARAMS_INTEGRAL_MAX = 2;
 static const size_t N_PARAMS_EXTRA_INTEGRAL_MAX = N_PARAMS_INTEGRAL_MAX - 1;
 
@@ -177,6 +178,8 @@ void GaussianComponent::set_grad_param_factors(const Channel& channel, GradParam
                                          + " get_transform_derivative=0 (will result in divide by 0)");
             }
             values[order_param] = 1.0 / deriv;
+            // The integral of this component can be a fraction of the parameter
+            if (order_param == IDX_INTEGRAL) values[order_param] *= _integralmodel->get_integral_fraction(channel);
         }
     }
 }

@@ -898,9 +898,6 @@ public:
         const auto n_obs = this->size();
         std::vector<size_t> param_idx(n_params_free);
 
-        size_t n_integral = 0;
-        size_t n_frac = 0;
-
         for (size_t idx_param = 0; idx_param < n_params_free; idx_param++) {
             const auto param = params_free[idx_param];
             const auto found = _offsets_params.find(param);
@@ -909,11 +906,6 @@ public:
                                          + ERRMSG_PARAMS);
             }
             param_idx[idx_param] = (*found).second;
-            if (not options) {
-                const auto name = param.get().get_name();
-                n_integral += name == IntegralParameterD::_name;
-                n_frac += name == ProperFractionParameterD::_name;
-            }
         }
 
         if (options) {
@@ -943,13 +935,6 @@ public:
                 idx_param++;
             }
         } else {
-            if ((n_integral > 0) && (n_frac > 0)) {
-                throw std::runtime_error(
-                        "Cannot compute_hessian without options for model with free Integral and "
-                        "ProperFraction "
-                        "parameters (this is a bug); please supply options to use finite differencing.");
-            }
-
             this->setup_evaluators(EvaluatorMode::jacobian);
             this->evaluate();
 

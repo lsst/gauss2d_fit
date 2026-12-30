@@ -154,6 +154,38 @@ def test_hessian_return_negative(channel):
     np.testing.assert_allclose(errors[0], errors[1], rtol=0.1)
 
 
+def test_total_flux(channel):
+    flux = g2f.IntegralParameterD(50.0, transform=g2f.Log10TransformD())
+    fractions = [g2f.ProperFractionParameterD(0.3), g2f.ProperFractionParameterD(1.0, fixed=True)]
+    centroid = g2f.CentroidParameters(
+        g2f.CentroidXParameterD(16.2, fixed=True), g2f.CentroidYParameterD(15.6, fixed=True)
+    )
+    integral = g2f.LinearIntegralModel([(channel, flux)])
+    components = []
+    for idx, (sigma, fraction) in enumerate(zip((1.5, 3.0), fractions)):
+        integral = g2f.FractionalIntegralModel([(channel, fraction)], integral, idx == 1)
+        components.append(
+            g2f.GaussianComponent(
+                centroid=centroid,
+                ellipse=g2f.GaussianParametricEllipse(
+                    g2f.SigmaXParameterD(sigma, fixed=True),
+                    g2f.SigmaYParameterD(sigma, fixed=True),
+                    g2f.RhoParameterD(0.0, fixed=True),
+                ),
+                integral=integral,
+            )
+        )
+    model = make_model(channel, components)
+    model.setup_evaluators(g2f.EvaluatorMode.jacobian, force=True)
+    model.evaluate()
+    assert model.verify_jacobian(findiff_frac=1e-6, findiff_add=1e-6, atol=1e-6, rtol=1e-4) == []
+    hessians = [
+        model.compute_hessian(transformed=False, options=options).data.copy()
+        for options in (None, g2f.HessianOptions(False, 1e-6, 1e-6))
+    ]
+    np.testing.assert_allclose(hessians[0], hessians[1], rtol=1e-3)
+
+
 def test_loglike_grad_prior(channel):
     component, params = make_sersic(channel)
     param = params["sersicindex"]

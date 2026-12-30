@@ -25,6 +25,15 @@ public:
     /// Get the value of the integral in a single Channel
     virtual double get_integral(const Channel &channel) const = 0;
     /**
+     * @brief Return the ratio of the integral and the integral of the underlying linear model.
+     *
+     * This is the derivative of the integral by the parameter of the linear model.
+     * It is one unless the integral is only a fraction of a total.
+     *
+     * @param channel The Channel to return the ratio for.
+     */
+    virtual double get_integral_fraction(const Channel &channel) const { return 1.; }
+    /**
      * @brief Return the partial derivative of the model w.r.t. each metaparameter.
      *
      * This is generally needed only for nonlinear Parameter instances.

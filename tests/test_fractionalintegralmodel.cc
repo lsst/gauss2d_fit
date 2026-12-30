@@ -46,6 +46,8 @@ TEST_CASE("FractionalIntegralModel") {
     CHECK_EQ(frac->at(channel)->get_value(), frac1);
     CHECK_EQ(frac->get_integral(channel), frac1);
     CHECK_EQ(frac->get_integral_remainder(channel), (1. - frac1));
+    CHECK_EQ(integral->get_integral_fraction(*c2), 1.);
+    CHECK_EQ(frac->get_integral_fraction(*c2), 0.25);
 
     // Check that the frac gives both parameters (parent's integral and its own fraction)
     g2f::ParamCRefs params{};
@@ -61,6 +63,7 @@ TEST_CASE("FractionalIntegralModel") {
     CHECK_EQ(frac2->at(channel)->get_value(), 1);
     CHECK_EQ(frac2->get_integral(channel), (1 - frac1));
     CHECK_EQ(frac2->find_model(*integral), frac);
+    CHECK_EQ(frac2->get_integral_fraction(*c2), 0.75 * 0.5);
 
     std::shared_ptr<g2f::IntegralModel> integral_base = std::make_shared<g2f::LinearIntegralModel>(nullptr);
     CHECK_EQ(std::dynamic_pointer_cast<g2f::FractionalIntegralModel>(integral_base), nullptr);
