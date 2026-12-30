@@ -976,30 +976,36 @@ public:
 
             for (size_t idx_obs = 0; idx_obs < n_obs; ++idx_obs) {
                 const auto& jacs = this->_grads.at(idx_obs);
-                for (size_t idx_param1 = 0; idx_param1 < n_params_free; ++idx_param1) {
-                    const auto& jac1 = jacs->at(param_idx[idx_param1]);
-                    const size_t n_rows = jac1.get_n_rows();
-                    const size_t n_cols = jac1.get_n_cols();
-
-                    for (size_t idx_param2 = 0; idx_param2 < n_params_free; ++idx_param2) {
-                        const auto& jac2 = jacs->at(param_idx[idx_param2]);
-                        const size_t n_rows2 = jac2.get_n_rows();
-                        const size_t n_cols2 = jac2.get_n_cols();
-
-                        if ((n_rows != n_rows2) || (n_cols != n_cols2)) {
-                            throw std::logic_error("n_rows,n_cols=" + to_string_float(n_rows) + ","
-                                                   + to_string_float(n_cols)
-                                                   + "!= n_rows2,n_cols2=" + to_string_float(n_rows2) + ","
-                                                   + to_string_float(n_cols2));
+                // All images of an ImageArray have the same dimensions
+                const size_t n_rows = jacs->at(0).get_n_rows();
+                const size_t n_cols = jacs->at(0).get_n_cols();
+                // The values of all parameters are adjacent for each pixel, so that one pass over the pixels
+                // is enough for all products
+                std::vector<double> values(n_cols * n_params_free);
+                std::vector<double> sums(n_params_free * n_params_free, 0.);
+                for (size_t row = 0; row < n_rows; ++row) {
+                    for (size_t idx_param = 0; idx_param < n_params_free; ++idx_param) {
+                        const auto& jac = jacs->at(param_idx[idx_param]);
+                        for (size_t col = 0; col < n_cols; ++col) {
+                            values[col * n_params_free + idx_param] = jac.get_value_unchecked(row, col);
                         }
-                        double dx = 0;
-                        for (size_t row = 0; row < n_rows; ++row) {
-                            for (size_t col = 0; col < n_cols; ++col) {
-                                // Note the sign convention of negative diagonal values
-                                // at maximum likelihood
-                                dx -= jac1.get_value(row, col) * jac2.get_value(row, col);
+                    }
+                    for (size_t col = 0; col < n_cols; ++col) {
+                        const double* const value = &values[col * n_params_free];
+                        for (size_t idx_param1 = 0; idx_param1 < n_params_free; ++idx_param1) {
+                            double* const sum = &sums[idx_param1 * n_params_free];
+                            const double value1 = value[idx_param1];
+                            // Note the sign convention of negative diagonal values at maximum likelihood
+                            for (size_t idx_param2 = idx_param1; idx_param2 < n_params_free; ++idx_param2) {
+                                sum[idx_param2] -= value1 * value[idx_param2];
                             }
                         }
+                    }
+                }
+                for (size_t idx_param1 = 0; idx_param1 < n_params_free; ++idx_param1) {
+                    for (size_t idx_param2 = 0; idx_param2 < n_params_free; ++idx_param2) {
+                        const double dx = sums[std::min(idx_param1, idx_param2) * n_params_free
+                                               + std::max(idx_param1, idx_param2)];
                         if (print) {
                             std::cout << "calling hessian->add_value(" << idx_param1 << "," << idx_param2
                                       << "," << dx << ")" << std::endl;
