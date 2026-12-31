@@ -129,7 +129,8 @@ def test_hessian_shape_prior(channel):
         jacobian.append((residuals[0] - residuals[1]) / (2 * step))
     jacobian = np.array(jacobian)
     with_prior, without = (
-        model.compute_hessian(transformed=False, include_prior=include).data.copy() for include in (True, False)
+        model.compute_hessian(transformed=False, include_prior=include).data.copy()
+        for include in (True, False)
     )
     np.testing.assert_allclose(
         (with_prior - without)[np.ix_(order, order)], -jacobian @ jacobian.T, rtol=1e-3, atol=1e-3
@@ -143,9 +144,8 @@ def test_hessian_return_negative(channel):
     component, params = make_sersic(channel, sersicindex=1.5, flux=1000.0)
     model = make_model(channel, [component], sigma_inv=sigma_inv)
     from_jacobian = model.compute_hessian(transformed=False).data.copy()
-    hessian = model.compute_hessian(
-        transformed=False, options=g2f.HessianOptions(return_negative=True, findiff_frac=1e-6, findiff_add=1e-6)
-    ).data.copy()
+    options = g2f.HessianOptions(return_negative=True, findiff_frac=1e-6, findiff_add=1e-6)
+    hessian = model.compute_hessian(transformed=False, options=options).data.copy()
     assert (np.diag(hessian) < 0).all()
     assert (from_jacobian > 0).any()
     norm = np.sqrt(np.outer(np.diag(from_jacobian), np.diag(from_jacobian)))
