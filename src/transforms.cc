@@ -12,7 +12,7 @@ double LogitLimitedTransform::derivative(double x) const {
     if (y == 1)
         return INF;
     else if (y == 0)
-        return -INF;
+        return INF;
     return (1 / y + 1 / (1 - y)) * _factor / _range;
 }
 
@@ -29,7 +29,7 @@ double LogitLimitedTransform::forward(double x) const {
 }
 
 double LogitLimitedTransform::reverse(double x) const {
-    double y = -x * _factor;
+    double y = -x / _factor;
     // math.log(np.finfo(np.float64) = 709.782712893384
     // things will go badly well before then
     if (y > 709.7827) return _limits->get_min();

@@ -289,9 +289,6 @@ void verify_model(Model& model, const std::vector<std::shared_ptr<const g2f::Cha
                                     }
                                     CHECK_MESSAGE((value2 <= threshold), "hessian2[", row, ",", col,
                                                   "] == 0 (", value2, ") for ", param_str_row.str());
-                                } else {
-                                    // hessian was evaluated with return_negative, so flip sign if positive
-                                    value2 *= (1 - 2 * (value2 > 0));
                                 }
                                 auto isclose = g2f::isclose(value, value2, hess_rtol_p, hess_rtol_p / 10);
                                 CHECK_MESSAGE(isclose.isclose, "hessian[", row, ",", col, "]=(", value,
@@ -578,8 +575,7 @@ TEST_CASE("Model") {
         frac_value += 0.15;
     }
 
-    // TODO: set fixed=false when DM-40674 is fixed
-    auto integrals_frac = make_integrals(channels, 0.3, true);
+    auto integrals_frac = make_integrals(channels, 0.3, false);
     auto integralmodel_frac = std::make_shared<g2f::LinearIntegralModel>(&integrals_frac);
 
     auto fracmodel1 = g2f::FractionalIntegralModel::make(data_frac1, integralmodel_frac, false);

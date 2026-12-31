@@ -61,9 +61,12 @@ public:
     std::vector<std::reference_wrapper<const Channel>> get_channels() const override;
     const IntegralModel& get_parent_model() const;
     double get_integral(const Channel& channel) const override;
+    double get_integral_fraction(const Channel& channel) const override;
     std::vector<std::pair<ParamBaseCRef, ExtraParamFactorValues>> get_integral_derivative_factors(
             const Channel& channel) const override;
     double get_integral_remainder(const Channel& channel) const;
+    /// Get the fraction of the total that is left for the models that depend on this one
+    double get_integral_remainder_fraction(const Channel& channel) const;
 
     ProperFractionParameterD& get_parameter_frac(const Channel& channel) const;
     ParamRefs& get_parameters(ParamRefs& params, ParamFilter* filter = nullptr) const override;

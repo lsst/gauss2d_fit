@@ -51,11 +51,10 @@ void bind_sersicmixcomponent(py::module &m) {
             // that it is "derived" from
             py::classh<C, Base>(m, pyclass_name.c_str()))
             // new properties
-            .def_property_readonly("integralratio",
-                                   &g2f::SersicMixComponentIndexParameterD::get_integralratio)
+            .def("get_integralratio", &g2f::SersicMixComponentIndexParameterD::get_integralratio, "index"_a)
+            .def("get_sizeratio", &g2f::SersicMixComponentIndexParameterD::get_sizeratio, "index"_a)
             .def_property_readonly("interptype", &g2f::SersicMixComponentIndexParameterD::get_interptype)
             .def_property_readonly("order", &g2f::SersicMixComponentIndexParameterD::get_order)
-            .def_property_readonly("sizeratio", &g2f::SersicMixComponentIndexParameterD::get_sizeratio)
             // constructor with added arg
             .def(py::init<T, std::shared_ptr<const parameters::Limits<T>>,
                           std::shared_ptr<const parameters::Transform<T>>,

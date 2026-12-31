@@ -48,7 +48,7 @@ void declare_model(py::module &m, std::string str_type) {
     model.def(py::init<std::shared_ptr<const typename Model::ModelData>, g2f::PsfModels &, g2f::Sources &,
                        g2f::Priors &>(),
               "data"_a, "psfmodels"_a, "sources"_a, "priors"_a = g2f::Priors{})
-            .def("compute_loglike_grad", &Model::compute_loglike_grad, "include_prior"_a = false,
+            .def("compute_loglike_grad", &Model::compute_loglike_grad, "include_prior"_a = true,
                  "print"_a = false, "verify"_a = false, "findiff_frac"_a = 1e-4, "findiff_add"_a = 1e-4,
                  "rtol"_a = 1e-3, "atol"_a = 1e-3)
             .def(
@@ -98,8 +98,8 @@ void bind_model(py::module &m) {
                       .def(py::init<bool, double, double>(), "return_negative"_a = true,
                            "findiff_frac"_a = 1e-4, "findiff_add"_a = 1e-4)
                       .def_readwrite("return_negative", &g2f::HessianOptions::return_negative)
-                      .def_readwrite("findiff_frac", &g2f::HessianOptions::return_negative)
-                      .def_readwrite("findiff_add", &g2f::HessianOptions::return_negative);
+                      .def_readwrite("findiff_frac", &g2f::HessianOptions::findiff_frac)
+                      .def_readwrite("findiff_add", &g2f::HessianOptions::findiff_add);
     declare_model<double>(m, "D");
     declare_model<float>(m, "F");
 }

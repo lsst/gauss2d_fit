@@ -76,7 +76,8 @@ double PriorEvaluation::compute_dloglike_dx(const ParamBase& param, bool transfo
             dll_dx -= jacobian_values[idx] * residuals.at(idx);
         }
     }
-    if (!transformed) dll_dx /= param.get_transform_derivative();
+    // The Jacobian is the derivative by the transformed value
+    if (!transformed) dll_dx *= param.get_transform_derivative();
     return dll_dx;
 }
 

@@ -116,6 +116,11 @@ double FractionalIntegralModel::get_integral(const Channel &channel) const {
     return _map.at(channel)->get_value() * (_get_integral_remainder(_parent.get(), *_model, channel));
 }
 
+double FractionalIntegralModel::get_integral_fraction(const Channel &channel) const {
+    return _map.at(channel)->get_value()
+           * (_parent == nullptr ? 1. : _parent->get_integral_remainder_fraction(channel));
+}
+
 std::vector<std::pair<ParamBaseCRef, ExtraParamFactorValues>>
 FractionalIntegralModel::get_integral_derivative_factors(const Channel &channel) const {
     const auto &frac = *(this->_map.at(channel));
@@ -163,6 +168,11 @@ FractionalIntegralModel::get_integral_derivative_factors(const Channel &channel)
 
 double FractionalIntegralModel::get_integral_remainder(const Channel &channel) const {
     return (1. - this->at(channel)->get_value()) * _get_integral_remainder(_parent.get(), *_model, channel);
+}
+
+double FractionalIntegralModel::get_integral_remainder_fraction(const Channel &channel) const {
+    return (1. - this->at(channel)->get_value())
+           * (_parent == nullptr ? 1. : _parent->get_integral_remainder_fraction(channel));
 }
 
 ProperFractionParameterD &FractionalIntegralModel::get_parameter_frac(const Channel &channel) const {

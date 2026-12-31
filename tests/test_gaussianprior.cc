@@ -52,5 +52,14 @@ TEST_CASE("GaussianPrior") {
         const double dll_dx = (prior.evaluate().loglike - eval.loglike) / delta;
         param->set_value_transformed(x);
         CHECK_EQ(g2f::isclose(dll_dx, eval.compute_dloglike_dx(*param), delta, delta).isclose, true);
+
+        const double value = param->get_value();
+        const double step = 1e-6 * value;
+        param->set_value(value - step / 2.);
+        const double loglike = prior.evaluate().loglike;
+        param->set_value(value + step / 2.);
+        const double dll_dvalue = (prior.evaluate().loglike - loglike) / step;
+        param->set_value(value);
+        CHECK_EQ(prior.evaluate(true).compute_dloglike_dx(*param, false), doctest::Approx(dll_dvalue));
     }
 }

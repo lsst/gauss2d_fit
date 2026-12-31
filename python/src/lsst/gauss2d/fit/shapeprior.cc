@@ -51,8 +51,8 @@ void bind_shapeprior(py::module &m) {
                                     &g2f::ShapePriorOptions::set_delta_jacobian)
                       .def_property("size_maj_floor", &g2f::ShapePriorOptions::get_size_maj_floor,
                                     &g2f::ShapePriorOptions::set_size_maj_floor)
-                      .def_property("size_maj_floor", &g2f::ShapePriorOptions::get_size_maj_floor,
-                                    &g2f::ShapePriorOptions::set_size_maj_floor)
+                      .def_property("axrat_floor", &g2f::ShapePriorOptions::get_axrat_floor,
+                                    &g2f::ShapePriorOptions::set_axrat_floor)
                       .def("__repr__", [](const g2f::ShapePriorOptions &self) { return self.repr(true); })
                       .def("__str__", &g2f::ShapePriorOptions::str);
 
